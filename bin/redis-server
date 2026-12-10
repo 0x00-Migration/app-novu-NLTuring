@@ -1,3 +1,0 @@
-#!/bin/sh
-echo "placeholder redis-server: replace with the Linux x86_64 binary" >&2
-exit 1

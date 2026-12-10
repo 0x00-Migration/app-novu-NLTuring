@@ -1,2 +1,4 @@
 node_modules/
 .acde/
+# 随包的 redis-server 是可选的原生程序（Linux x86_64），按需放入 bin/，不随仓库提交
+bin/redis-server
