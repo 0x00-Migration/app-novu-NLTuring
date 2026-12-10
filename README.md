@@ -112,6 +112,37 @@ acdev dev            # 在 acdev 运行时里跑，改代码自动刷新
 | 测试页触发后实时收到 | 测试触发页选该工作流 → 触发 → 看收件箱 | 无需刷新，消息自己出现，模板变量已替换 |
 | 改偏好后不再收到 | 订阅者页关掉站内信 → 保存 → 再触发 | 触发结果 `skipped=1`，收件箱没有新消息 |
 
+## 总管 AI 可以调用的动作
+
+应用在 `acde.config.jsonc` 的 `actions` 里声明了 10 个动作，页面一加载就注册处理函数
+（`src/agent-actions.js`），所以**登录页上也能调用 `register` / `login`**。
+动作走的是和界面同一套后端接口，AI 做的和人在界面上做的等价。
+
+| 动作 | 作用 | 对应验收项 |
+|---|---|---|
+| `register` | 注册并登录 | 注册登录 |
+| `login` / `logout` | 登录 / 退出 | 注册登录 |
+| `list-workflows` | 列出工作流 | — |
+| `create-workflow` | 新建工作流（必须含 `inApp` 步骤，否则拒绝） | 建站内信工作流 |
+| `trigger-workflow` | 触发工作流；`waitForDelivery` 会等投递完再返回 `delivered` | 测试页触发 |
+| `read-inbox` | 读收件箱，可只读未读 | 收件箱实时收到 |
+| `list-subscribers` | 列出订阅者和渠道偏好 | — |
+| `set-preferences` | 改渠道偏好 | 改偏好后不再收到 |
+| `status` | 运行状态：存储 / 队列 / Redis / worker / 实时各在哪一级 | — |
+
+用 `acdev action` 可以像总管 AI 那样调用：
+
+```bash
+acdev action novu register '{"email":"ai@test.com","password":"secret123","name":"AI"}'
+acdev action novu create-workflow '{"name":"上线通知","trigger":{"type":"all"},
+  "steps":[{"channel":"inApp","subject":"新功能上线","template":"你好 {{subscriber.firstName}}，{{feature}} 已上线"}]}'
+acdev action novu trigger-workflow '{"workflowName":"上线通知","payload":{"feature":"实时通知"},"toSelf":true,"waitForDelivery":true}'
+acdev action novu read-inbox '{}'
+acdev action novu set-preferences '{"preferences":{"inApp":false}}'
+acdev action novu trigger-workflow '{"workflowName":"上线通知","payload":{},"toSelf":true}'
+# 最后一次触发返回 triggered=0 skipped=1，收件箱没有新消息
+```
+
 ## 目录结构
 
 ```
@@ -128,6 +159,7 @@ src/server/
   crypto.ts              口令哈希（bcryptjs）、id 与 token
 src/
   main.js                页面骨架：登录页 + 五个页面
+  agent-actions.js       总管 AI 动作的处理函数
   api.js                 后端接口封装
   dom.js                 DOM 小工具
   i18n.js, locales/      中英文案
