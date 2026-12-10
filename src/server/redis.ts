@@ -1,7 +1,7 @@
 // 随包 Redis：应用启动时把它拉起来，只监听 unix socket，不占 TCP 端口。
 // 二进制放在项目的 bin/redis-server（acde.config.jsonc 的 backend.files 会把它带进包）。
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, chmodSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { settings } from './config.js'
@@ -69,6 +69,11 @@ export async function startBundledRedis() {
     '--protected-mode', 'no',
   ]
   try {
+    // 在 Windows 上提交的文件没有执行位，构建出来的包里可能不可执行；
+    // 这里补一次，失败就算了（下面 spawn 会报错并退到存储层队列）。
+    try {
+      chmodSync(binary, 0o755)
+    } catch {}
     child = spawn(binary, args, { stdio: ['ignore', 'pipe', 'pipe'] })
   } catch (error) {
     state.error = `启动随包 Redis 失败：${String(error?.message || error).split('\n')[0]}`

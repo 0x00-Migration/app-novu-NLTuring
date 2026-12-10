@@ -71,8 +71,10 @@ test('改订阅者偏好后不再收到', async ({ app }) => {
   await expect(app!.getByText('你好 E2E，第一次 已上线')).toBeVisible()
 
   // 关掉站内信偏好。
+  // 同一轮测试里数据会累积，订阅者可能不止一个：用 filter 按「you」标记只取自己的卡片。
+  // （locator(selector, { hasText }) 的第二个参数会被忽略，必须用 filter。）
   await app!.getByRole('button', { name: 'Subscribers' }).click()
-  const self = app!.locator('.item', { hasText: 'you' })
+  const self = app!.locator('.item').filter({ hasText: 'you' })
   await self.getByRole('checkbox', { name: 'In-app' }).uncheck()
   await self.getByRole('button', { name: 'Save' }).click()
   await expect(app!.getByText('Preferences saved')).toBeVisible()
