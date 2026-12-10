@@ -83,25 +83,44 @@ bun install          # 依赖：bcryptjs、mongodb、redis
 acdev check          # 检查配置
 acdev build          # 构建到 .acde/
 acdev dev            # 在 acdev 运行时里跑，改代码自动刷新
+acdev test           # 跑 e2e 测试（需要 Bun）
 ```
 
 在 Dopame OS 上只要装构建出的应用就能启动，不需要另外装任何东西。
+
+界面语言跟随系统语言（`navigator.language`），中文系统显示中文，其余显示英文。
+下面的步骤按英文界面写，中文界面是同一位置的对应文案。
 
 ### 走一遍四条验收项
 
 1. 打开应用 → 「Register」注册一个账号（密码至少 6 位），注册后自动登录进收件箱。
 2. 左侧「Workflows」→「New workflow」：
    - Name 填 `上线通知`
-   - Subscription rule 选 `所有订阅者`
-   - 步骤的 Channel 选 `站内信`，Subject 填 `新功能上线`，
+   - Subscription rule 选 `All subscribers`
+   - 步骤的 Channel 选 `In-app`，Subject 填 `新功能上线`，
      Content template 填 `你好 {{subscriber.firstName}}，{{plan}} 套餐已上线新功能：{{feature}}`
    - 点「Save」
 3. 左侧「Test trigger」：Payload 填 `{"plan":"pro","feature":"实时通知"}`，点「Trigger」。
    结果显示 `triggered=1 queued=1 skipped=0`。
-4. 左侧「Inbox」：立刻看到「你好 林夏，pro 套餐已上线新功能：实时通知」，右上角提示「实时连接已建立」。
-5. 左侧「Subscribers」：找到标了 `you` 的卡片，**取消勾选「站内信」**，点「Save」。
+4. 左侧「Inbox」：立刻看到「你好 林夏，pro 套餐已上线新功能：实时通知」，
+   左侧栏底部提示「Live connection established」。
+5. 左侧「Subscribers」：找到标了 `you` 的卡片，**取消勾选「In-app」**，点「Save」。
 6. 再回到「Test trigger」点一次「Trigger」：结果显示
    `No jobs queued (1 blocked by subscriber preferences)`，收件箱不再有新消息。
+
+### 自动化测试
+
+`e2e/novu.e2e.ts` 里有 5 个测试，每个测试拿一个全新的隔离会话，在真实运行时里走上面的流程：
+
+| 测试 | 验证什么 |
+|---|---|
+| 注册后进入收件箱，实时连接建立 | 注册登录 + WebSocket 连通 |
+| 建一个站内信工作流，列表里能看到 | 验收项 2 |
+| 从测试页触发，收件箱实时收到，模板变量已替换 | 验收项 3（不刷新页面） |
+| 改订阅者偏好后不再收到 | 验收项 4（先确认能收到，再关掉，再触发被挡掉） |
+| 设置页如实显示当前运行级别 | 存储 / 队列 / worker 状态可见 |
+
+`acdev test` 在 Windows 上 5 个全部通过。
 
 ### 每条核心功能的验证步骤
 
@@ -178,12 +197,16 @@ bin/                     随包的原生程序（redis-server 放这里）
 - **本地文件存储没有索引和事务**，数据量很大时（十万条以上）会变慢；正式使用建议启动 MongoDB。
 - **worker 是独立子进程，**但和 API 共用同一份存储实现；Redis 不可用时两边通过存储层队列协作，
   取任务靠存储层的「认领」标记避免重复处理。
-- **没有做自动化 e2e 测试。** 四条验收项是在 acdev 运行时里手工走通的。
+- **Redis 随包二进制没有随仓库提交。** `bin/` 目录在包里，但 `redis-server` 需要另外放进去
+  （见 `bin/README.md`）。没有它时队列退到存储层，功能不受影响，设置页会写明当前用的是哪一种。
+- **e2e 测试只在 Windows 上跑过。** `acdev test` 需要 Bun 和 GPU（无 GPU 的 Linux CI 要装
+  `mesa-vulkan-drivers` 走 lavapipe 软件渲染），Dopame OS 上的验证是手工做的，没有自动化。
+- **界面文案有中英两套**，语言跟随系统语言，没有做语言切换开关。
 
 ## 使用的 AI 工具
 
 本迁移由 AI 编码助手（ZCode）辅助完成：阅读 acdev 文档与 SDK 类型、编写后端与前端代码、
-在 acdev 运行时里实测四条验收功能。代码由人工审阅后提交。
+在 acdev 运行时里实测四条验收功能、编写并运行 e2e 测试。代码由人工审阅后提交。
 
 ## 署名
 
