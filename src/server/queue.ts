@@ -96,8 +96,10 @@ class StoreQueue {
     this.handlers = new Set()
   }
 
+  // 入队：任务本身已经由触发接口写进 jobs 集合了，这里只把它标成待取。
+  // 不能 insert：那样会和任务文档重复，同一个 _id 出现两条，延迟任务会被重复调度。
   async push(id) {
-    await this.store.collection('jobs').insert({ _id: id, status: 'queued', createdAt: new Date().toISOString() })
+    await this.store.collection('jobs').update({ _id: id }, { $set: { status: 'queued' } })
   }
 
   // 取一条待办：先找一条 queued 的，改成 running。取不到就等一会儿再看。
