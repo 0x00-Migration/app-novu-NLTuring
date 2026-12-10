@@ -13,6 +13,140 @@
   "services": [],
   "requests": [],
   "schemes": [],
+  // 总管 AI 可以调用的动作：覆盖四条验收项（注册登录、建工作流、触发、收件箱、改偏好）。
+  // 页面启动时就注册处理函数，所以登录页上也能用 register / login。
+  "actions": [
+    {
+      "name": "register",
+      "description": "注册一个新账号并登录。用于验收「注册登录」。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "email": { "type": "string", "description": "邮箱" },
+          "password": { "type": "string", "description": "密码，至少 6 位" },
+          "name": { "type": "string", "description": "姓名，可选" }
+        },
+        "required": ["email", "password"]
+      }
+    },
+    {
+      "name": "login",
+      "description": "用已有账号登录。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "email": { "type": "string", "description": "邮箱" },
+          "password": { "type": "string", "description": "密码" }
+        },
+        "required": ["email", "password"]
+      }
+    },
+    {
+      "name": "logout",
+      "description": "退出登录。",
+      "inputSchema": { "type": "object", "properties": {} }
+    },
+    {
+      "name": "list-workflows",
+      "description": "列出所有通知工作流，含步骤和订阅规则。",
+      "inputSchema": { "type": "object", "properties": {} },
+      "annotations": { "readOnly": true }
+    },
+    {
+      "name": "create-workflow",
+      "description": "新建一个通知工作流。用于验收「建一个站内信通知工作流」：至少要有一个 channel 为 inApp 的步骤。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "工作流名称" },
+          "description": { "type": "string", "description": "说明，可选" },
+          "trigger": {
+            "type": "object",
+            "description": "订阅规则，默认 {type: 'all'}",
+            "properties": {
+              "type": { "type": "string", "enum": ["all", "topic", "list"], "description": "all=所有订阅者，topic=按主题，list=指定订阅者" },
+              "topic": { "type": "string", "description": "type 为 topic 时必填" },
+              "subscriberIds": { "type": "array", "items": { "type": "string" }, "description": "type 为 list 时必填" }
+            }
+          },
+          "steps": {
+            "type": "array",
+            "description": "通知步骤",
+            "items": {
+              "type": "object",
+              "properties": {
+                "channel": { "type": "string", "enum": ["inApp", "email", "sms", "push"], "description": "渠道，站内信用 inApp" },
+                "subject": { "type": "string", "description": "标题" },
+                "template": { "type": "string", "description": "内容模板，可用 {{name}} 引用触发数据、{{subscriber.firstName}} 引用订阅者" },
+                "delayMinutes": { "type": "number", "description": "延迟分钟数，默认 0" }
+              },
+              "required": ["channel", "template"]
+            }
+          }
+        },
+        "required": ["name", "steps"]
+      }
+    },
+    {
+      "name": "trigger-workflow",
+      "description": "触发一个工作流，等同于「测试触发」页。用于验收「从测试页触发，收件箱实时收到」。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workflowId": { "type": "string", "description": "工作流 id；和 workflowName 二选一，只有一个工作流时可省略" },
+          "workflowName": { "type": "string", "description": "工作流名称" },
+          "payload": { "type": "object", "description": "触发数据，会填进内容模板的 {{变量}}" },
+          "toSelf": { "type": "boolean", "description": "只发给当前登录的订阅者，默认 false" },
+          "waitForDelivery": { "type": "boolean", "description": "为 true 时等投递完成后返回（最多 5 秒），返回 delivered 数量" }
+        }
+      }
+    },
+    {
+      "name": "read-inbox",
+      "description": "读取收件箱里的站内信。用于验收「收件箱实时收到」。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subscriberId": { "type": "string", "description": "订阅者标识，默认当前登录用户" },
+          "unreadOnly": { "type": "boolean", "description": "只返回未读" }
+        }
+      },
+      "annotations": { "readOnly": true }
+    },
+    {
+      "name": "list-subscribers",
+      "description": "列出所有订阅者及他们的渠道偏好。",
+      "inputSchema": { "type": "object", "properties": {} },
+      "annotations": { "readOnly": true }
+    },
+    {
+      "name": "set-preferences",
+      "description": "改订阅者的渠道偏好。用于验收「改订阅者偏好后不再收到」：把 inApp 设为 false 后，站内信不再生成。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subscriberId": { "type": "string", "description": "订阅者标识，默认当前登录用户" },
+          "preferences": {
+            "type": "object",
+            "description": "要改的渠道开关，未列出的保持不变",
+            "properties": {
+              "inApp": { "type": "boolean" },
+              "email": { "type": "boolean" },
+              "sms": { "type": "boolean" },
+              "push": { "type": "boolean" }
+            }
+          }
+        },
+        "required": ["preferences"]
+      }
+    },
+    {
+      "name": "status",
+      "description": "运行状态：数据存储、任务队列、Redis、worker、实时连接当前各用的是哪一级。",
+      "inputSchema": { "type": "object", "properties": {} },
+      "annotations": { "readOnly": true }
+    }
+  ],
   "backend": {
     "entry": "server.ts",
     "port": 3000,

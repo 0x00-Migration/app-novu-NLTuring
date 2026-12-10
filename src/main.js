@@ -3,6 +3,7 @@
 import { api, getToken, setToken } from './api.js'
 import { t, translate } from './i18n.js'
 import { el, toast, formatTime } from './dom.js'
+import { installActions, setCurrentUser } from './agent-actions.js'
 import { renderInbox, stopInbox } from './pages/inbox.js'
 import { renderWorkflows } from './pages/workflows.js'
 import { renderTest } from './pages/test.js'
@@ -205,8 +206,10 @@ async function enter() {
     state.user = me.user
     state.subscriber = me.subscriber
     state.channels = me.channels
+    setCurrentUser(me.user)
   } catch {
     setToken('')
+    setCurrentUser(null)
     renderAuth()
     return
   }
@@ -216,6 +219,16 @@ async function enter() {
 
 async function boot() {
   translate()
+  // 先注册总管 AI 的动作：登录页上也要能调用 register / login。
+  installActions(async (user) => {
+    if (!user) {
+      state.user = null
+      state.subscriber = null
+      renderAuth()
+      return
+    }
+    await enter()
+  })
   if (!getToken()) {
     renderAuth()
     return
