@@ -16,7 +16,8 @@
   "backend": {
     "entry": "server.ts",
     "port": 3000,
-    // 随包的 Redis 二进制（Linux x86_64），构建时复制到 backend/bin/redis-server。
-    "files": ["bin/redis-server"]
+    // bin/ 整个目录带进包：里面放 redis-server（Linux x86_64）时应用会自动拉起它；
+    // 没有时队列退到存储层，功能不受影响。
+    "files": ["bin"]
   }
 }

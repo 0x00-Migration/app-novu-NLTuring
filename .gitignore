@@ -1,4 +1,2 @@
 node_modules/
 .acde/
-# 随包 Redis 是构建产物的一部分（backend.files 引用），但占位脚本不提交
-bin/redis-server
