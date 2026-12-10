@@ -1,5 +1,5 @@
 {
-  "name": "my-app",
+  "name": "novu",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,5 +10,11 @@
   "devDependencies": {
     "@acde/api": "file:./.acde-sdk"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.4.5",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "mongodb": "^7.10.0",
+    "redis": "^6.4.0"
+  },
+  "description": "Novu 迁移版：通知中心（Star Hunter 千星项目迁移挑战赛）"
 }
