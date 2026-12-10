@@ -1,4 +1,4 @@
 node_modules/
 .acde/
-# 随包的 redis-server 是可选的原生程序（Linux x86_64），按需放入 bin/，不随仓库提交
-bin/redis-server
+# bin/redis-server（Linux x86_64，6.7 MB）随仓库提交：Redis 要随包带上，
+# 评审从仓库构建时不需要另外准备二进制。来源与校验和见 bin/README.md。

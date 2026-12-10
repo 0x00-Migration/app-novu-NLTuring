@@ -14,6 +14,10 @@ export function redisBinaryPath() {
   return join(here, 'bin', 'redis-server')
 }
 
+// bin/redis-server 是 Linux x86-64 的 ELF。其它平台上有这个文件也起不来，
+// 没必要去 spawn 一个必然失败的进程再等 3 秒；直接当作没有随包 Redis。
+export const bundledRedisSupported = process.platform === 'linux' && process.arch === 'x64'
+
 export function redisSocketPath() {
   const dir = process.env.ACDE_APP_SOCKETS
   if (!dir) return ''
@@ -35,6 +39,10 @@ export async function startBundledRedis() {
   if (child) return state
   if (settings.redisUrl) {
     state.error = '已配置外部 Redis 地址，不启动随包的 Redis'
+    return state
+  }
+  if (!bundledRedisSupported) {
+    state.error = `随包 Redis 是 Linux x86-64 的二进制，当前是 ${process.platform}/${process.arch}，队列退到存储层`
     return state
   }
   const binary = redisBinaryPath()
