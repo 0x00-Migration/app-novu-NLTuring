@@ -65,7 +65,7 @@
 | 组件 | 首选 | 退路 | 怎么配 |
 |---|---|---|---|
 | 数据存储 | MongoDB | 本地 JSON 文件（`$ACDE_APP_DATA/data/`） | 设置页填地址，或环境变量 `NOVU_MONGO_URL` / `NOVU_MONGO_DB` |
-| 任务队列 | 随包 Redis（unix socket） | 存储层上的 `jobs` 集合 | 把 Linux x86_64 的 `redis-server` 放进 `bin/`，或设置页填 Redis 地址 / `NOVU_REDIS_URL` |
+| 任务队列 | 随包 Redis（unix socket） | 存储层上的 `jobs` 集合 | 随包已带；也可在设置页填外部 Redis 地址 / `NOVU_REDIS_URL` |
 | 实时推送 | WebSocket | SSE → 轮询存储层 | 自动 |
 | Worker | 独立子进程 | API 进程内 | 自动 |
 
@@ -73,8 +73,12 @@
 设置页会显示「本地文件（MongoDB 未启动）」和具体的连接错误。
 默认地址 `mongodb://127.0.0.1:27017`，可在设置页改，也可以先点「测试连接」。
 
-**Redis 随包带上。** 把 Linux x86_64 的 `redis-server` 放到项目的 `bin/redis-server` 即可
-（`backend.files` 会把 `bin/` 带进包）。放与不放都能构建、都能运行。
+**Redis 随包带上。** `bin/redis-server` 已在仓库里（Redis 6.2.14，Linux x86_64，
+BSD-3-Clause，来源与校验和见 `bin/README.md`），构建时由 `backend.files` 带进包，
+应用启动时自动拉起并只监听 unix socket，不占 TCP 端口。它只依赖 glibc 基础库
+（最高 GLIBC 2.14），不需要 OpenSSL、systemd 或 jemalloc。
+
+在 Windows / macOS 上应用会跳过它（那是 Linux 二进制），队列走存储层，照常工作。
 
 ## 安装与使用
 
@@ -197,8 +201,10 @@ bin/                     随包的原生程序（redis-server 放这里）
 - **本地文件存储没有索引和事务**，数据量很大时（十万条以上）会变慢；正式使用建议启动 MongoDB。
 - **worker 是独立子进程，**但和 API 共用同一份存储实现；Redis 不可用时两边通过存储层队列协作，
   取任务靠存储层的「认领」标记避免重复处理。
-- **Redis 随包二进制没有随仓库提交。** `bin/` 目录在包里，但 `redis-server` 需要另外放进去
-  （见 `bin/README.md`）。没有它时队列退到存储层，功能不受影响，设置页会写明当前用的是哪一种。
+- **Redis 随包路径只在 Linux 上生效，而 Linux 上的实际运行还没验证过。**
+  `bin/redis-server` 是 Linux x86_64 的 ELF，在 Windows / macOS 上应用会跳过它，
+  队列退到存储层（5 个 e2e 测试跑的就是这一级）。Linux 上走 Redis 的那一级
+  （启动随包进程、连 unix socket、worker 从 Redis 取任务）需要在 Dopame OS 里实测确认。
 - **e2e 测试只在 Windows 上跑过。** `acdev test` 需要 Bun 和 GPU（无 GPU 的 Linux CI 要装
   `mesa-vulkan-drivers` 走 lavapipe 软件渲染），Dopame OS 上的验证是手工做的，没有自动化。
 - **界面文案有中英两套**，语言跟随系统语言，没有做语言切换开关。
